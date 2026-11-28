@@ -1,19 +1,30 @@
 "use client";
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import api from "@/lib/api";
+import AppHeader from "@/components/AppHeader";
 
 const money=(value:number)=>new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN"}).format(value||0);
 export default function Movimientos(){
   const [list,setList]=useState<any[]>([]);
   const [cats,setCats]=useState<any[]>([]);
-  const [mes,setMes]=useState(new Date().toISOString().slice(0,7));
+  const [mes,setMes]=useState("");
   const [filtroCategoria,setFiltroCategoria]=useState("");
-  const [form,setForm]=useState({descripcion:"",monto:"",fecha:new Date().toISOString().slice(0,10),tipo:"GASTO",categoriaId:""});
+  const [form,setForm]=useState({descripcion:"",monto:"",fecha:"",tipo:"GASTO",categoriaId:""});
   const [error,setError]=useState("");
   const [guardando,setGuardando]=useState(false);
 
-  useEffect(()=>{api.get("/categorias").then(r=>setCats(r.data)).catch(()=>setError("No se pudieron cargar las categorías."));},[]);
   useEffect(()=>{
+    const hoy=new Date();
+    const yyyy=hoy.getFullYear();
+    const mm=String(hoy.getMonth()+1).padStart(2,"0");
+    const dd=String(hoy.getDate()).padStart(2,"0");
+    setMes(`${yyyy}-${mm}`);
+    setForm(f=>({...f,fecha:`${yyyy}-${mm}-${dd}`}));
+    api.get("/categorias").then(r=>setCats(r.data)).catch(()=>setError("No se pudieron cargar las categorías."));
+  },[]);
+  useEffect(()=>{
+    if(!mes)return;
     setError("");
     api.get("/movimientos",{params:{mes,...(filtroCategoria?{categoriaId:filtroCategoria}:{})}})
       .then(r=>setList(r.data)).catch(()=>setError("No se pudieron cargar los movimientos."));
@@ -36,6 +47,7 @@ export default function Movimientos(){
   }
 
   return <main className="container">
+    <AppHeader/>
     <header className="pageHeader"><div><p className="eyebrow">REGISTRO FINANCIERO</p><h1>Movimientos</h1></div><a className="textLink" href="/dashboard">← Volver al dashboard</a></header>
     {error&&<p className="alert error">{error}</p>}
     <section className="card"><h2>Agregar movimiento</h2>

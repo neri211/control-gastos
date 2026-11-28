@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import api from "@/lib/api";
+import AppHeader from "@/components/AppHeader";
 import { PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from "recharts";
 
 const COLORS=["#f97316","#0ea5e9","#eab308","#8b5cf6","#22c55e","#ec4899","#14b8a6","#64748b"];
@@ -8,13 +10,19 @@ const money=(value:number)=>new Intl.NumberFormat("es-MX",{style:"currency",curr
 
 export default function Dashboard(){
   const [data,setData]=useState<any>(null);
-  const [mes,setMes]=useState(new Date().toISOString().slice(0,7));
+  const [mes,setMes]=useState("");
   const [presupuesto,setPresupuesto]=useState("");
   const [guardando,setGuardando]=useState(false);
   const [mensaje,setMensaje]=useState("");
   const [error,setError]=useState("");
 
   useEffect(()=>{
+    const hoy=new Date();
+    setMes(`${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,"0")}`);
+  },[]);
+
+  useEffect(()=>{
+    if(!mes)return;
     setError("");
     api.get(`/dashboard/resumen`,{params:{mes}})
       .then(r=>{setData(r.data);setPresupuesto(r.data.presupuesto==null?"":String(r.data.presupuesto));})
@@ -36,6 +44,7 @@ export default function Dashboard(){
   const bars=(data?.ultimos6Meses||[]).map((m:any)=>({mes:m.mes,value:Number(m.total)}));
   const porcentaje=Number(data?.porcentajePresupuesto||0);
   return <main className="container">
+    <AppHeader/>
     <header className="pageHeader"><div><p className="eyebrow">TU RESUMEN FINANCIERO</p><h1>Dashboard</h1></div><label className="monthControl">Mes <input type="month" value={mes} onChange={e=>setMes(e.target.value)}/></label></header>
     {error&&<p className="alert error">{error}</p>}
     {data&&<>
