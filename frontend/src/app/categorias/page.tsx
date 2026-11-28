@@ -28,7 +28,7 @@ export default function Categorias(){
       <button disabled={guardando}>{guardando?"Guardando…":"Crear categoría"}</button>
     </form></section>
     <section className="card categoryListCard"><div className="listHeader"><div><p className="eyebrow">TUS CATEGORÍAS</p><h2>{list.length} en total</h2></div></div>
-      <div className="categoryGrid">{list.map(c=><article className="categoryItem" key={c.id}><span className="categoryDot" style={{background:c.color||"#167d8d"}}/><strong>{c.nombre}</strong><span className={`tag ${c.tipo==="INGRESO"?"tagIncome":"tagExpense"}`}>{c.tipo==="INGRESO"?"Ingreso":"Gasto"}</span></article>)}
+      <div className="categoryGrid">{list.map(c=><article className="categoryItem" key={c.id}><span className="categoryDot" style={{background:"var(--teal)"}}/><strong>{c.nombre}</strong><span className={`tag ${c.tipo==="INGRESO"?"tagIncome":"tagExpense"}`}>{c.tipo==="INGRESO"?"Ingreso":"Gasto"}</span></article>)}
       {!list.length&&<p className="empty">Todavía no hay categorías.</p>}</div>
     </section>
   </main>;
