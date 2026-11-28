@@ -1,26 +1,63 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, FormEvent } from "react";
 import api from "@/lib/api";
 import { PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from "recharts";
-const COLORS=["#FF5733","#33A8FF","#FFC300","#9B59B6","#2ECC71","#E67E22","#1ABC9C","#95A5A6"];
+
+const COLORS=["#f97316","#0ea5e9","#eab308","#8b5cf6","#22c55e","#ec4899","#14b8a6","#64748b"];
+const money=(value:number)=>new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN"}).format(value||0);
+
 export default function Dashboard(){
-  const [data,setData]=useState<any>(null); const [mes,setMes]=useState(new Date().toISOString().slice(0,7));
-  useEffect(()=>{ api.get(`/dashboard/resumen?mes=${mes}`).then(r=>setData(r.data)); },[mes]);
-  if(!data) return <p style={{padding:24}}>Cargando...</p>;
-  const pie=data.porCategoria.map((c:any)=>({name:c.categoria,value:Number(c.total)}));
-  const bars=data.ultimos6Meses.map((m:any)=>({mes:m.mes,value:Number(m.total)}));
-  return <main style={{maxWidth:900,margin:"24px auto",fontFamily:"sans-serif",padding:16}}>
-    <h1>Dashboard</h1>
-    <input type="month" value={mes} onChange={e=>setMes(e.target.value)}/>
-    <div style={{display:"flex",gap:16,margin:"16px 0"}}>
-      <div style={{border:"1px solid #ddd",padding:16,flex:1}}>Ingresos<br/><b>${data.totalIngresos}</b></div>
-      <div style={{border:"1px solid #ddd",padding:16,flex:1}}>Gastos<br/><b>${data.totalGastos}</b></div>
-      <div style={{border:"1px solid #ddd",padding:16,flex:1}}>Balance<br/><b>${data.balance}</b></div>
-    </div>
-    <h3>Gastos por categoría</h3>
-    <ResponsiveContainer width="100%" height={260}><PieChart><Pie data={pie} dataKey="value" nameKey="name" label>{pie.map((_:any,i:number)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}</Pie><Tooltip/></PieChart></ResponsiveContainer>
-    <h3>Últimos 6 meses</h3>
-    <ResponsiveContainer width="100%" height={260}><BarChart data={bars}><XAxis dataKey="mes"/><YAxis/><Tooltip/><Bar dataKey="value" fill="#1B6B8A"/></BarChart></ResponsiveContainer>
-    <p><a href="/movimientos">Ver movimientos</a> | <a href="/categorias">Categorías</a></p>
+  const [data,setData]=useState<any>(null);
+  const [mes,setMes]=useState(new Date().toISOString().slice(0,7));
+  const [presupuesto,setPresupuesto]=useState("");
+  const [guardando,setGuardando]=useState(false);
+  const [mensaje,setMensaje]=useState("");
+  const [error,setError]=useState("");
+
+  useEffect(()=>{
+    setError("");
+    api.get(`/dashboard/resumen`,{params:{mes}})
+      .then(r=>{setData(r.data);setPresupuesto(r.data.presupuesto==null?"":String(r.data.presupuesto));})
+      .catch(()=>setError("No se pudo cargar el resumen. Revisa que el backend esté activo e inicia sesión de nuevo."));
+  },[mes]);
+
+  async function guardarPresupuesto(e:FormEvent){
+    e.preventDefault(); setGuardando(true); setMensaje(""); setError("");
+    try{
+      await api.put("/usuarios/presupuesto",{presupuesto:Number(presupuesto)});
+      const r=await api.get("/dashboard/resumen",{params:{mes}});
+      setData(r.data); setMensaje("Presupuesto guardado.");
+    }catch{setError("No se pudo guardar el presupuesto. Inténtalo otra vez.");}
+    finally{setGuardando(false);}
+  }
+
+  if(!data && !error) return <main className="container"><p>Cargando dashboard…</p></main>;
+  const pie=(data?.porCategoria||[]).map((c:any)=>({name:c.categoria,value:Number(c.total)}));
+  const bars=(data?.ultimos6Meses||[]).map((m:any)=>({mes:m.mes,value:Number(m.total)}));
+  const porcentaje=Number(data?.porcentajePresupuesto||0);
+  return <main className="container">
+    <header className="pageHeader"><div><p className="eyebrow">TU RESUMEN FINANCIERO</p><h1>Dashboard</h1></div><label className="monthControl">Mes <input type="month" value={mes} onChange={e=>setMes(e.target.value)}/></label></header>
+    {error&&<p className="alert error">{error}</p>}
+    {data&&<>
+      <section className="summaryGrid">
+        <article className="card"><span>Ingresos</span><strong className="income">{money(Number(data.totalIngresos))}</strong></article>
+        <article className="card"><span>Gastos</span><strong className="expense">{money(Number(data.totalGastos))}</strong></article>
+        <article className="card"><span>Balance</span><strong>{money(Number(data.balance))}</strong></article>
+      </section>
+      <section className="card budgetCard">
+        <div><p className="eyebrow">CONTROL MENSUAL</p><h2>Presupuesto de gastos</h2><p className="muted">Define un límite para comparar tus gastos del mes.</p></div>
+        <form onSubmit={guardarPresupuesto} className="budgetForm">
+          <label>Presupuesto mensual (MXN)<input type="number" min="0.01" step="0.01" required value={presupuesto} onChange={e=>setPresupuesto(e.target.value)} placeholder="Ej. 8000"/></label>
+          <button disabled={guardando}>{guardando?"Guardando…":"Guardar presupuesto"}</button>
+        </form>
+        {mensaje&&<p className="successText">{mensaje}</p>}
+        {data.presupuesto!=null&&Number(data.presupuesto)>0&&<div className="budgetProgress"><div className="progressLabels"><span>Gastado: {money(Number(data.totalGastos))}</span><span>{porcentaje.toFixed(1)}% de {money(Number(data.presupuesto))}</span></div><div className="progressTrack"><div className={`progressFill ${porcentaje>=100?"overBudget":""}`} style={{width:`${Math.min(porcentaje,100)}%`}}/></div></div>}
+      </section>
+      <section className="chartsGrid">
+        <article className="card chartCard"><h2>Gastos por categoría</h2>{pie.length?<ResponsiveContainer width="100%" height={260}><PieChart><Pie data={pie} dataKey="value" nameKey="name" label>{pie.map((_:any,i:number)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}</Pie><Tooltip formatter={(v:any)=>money(Number(v))}/></PieChart></ResponsiveContainer>:<p className="muted empty">No hay gastos registrados en este mes.</p>}</article>
+        <article className="card chartCard"><h2>Gastos de los últimos 6 meses</h2><ResponsiveContainer width="100%" height={260}><BarChart data={bars}><XAxis dataKey="mes"/><YAxis/><Tooltip formatter={(v:any)=>money(Number(v))}/><Bar dataKey="value" name="Gastos" fill="#167d8d" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></article>
+      </section>
+      <nav className="quickLinks"><a className="buttonLink" href="/movimientos">Ver movimientos</a><a className="buttonLink secondary" href="/categorias">Administrar categorías</a></nav>
+    </>}
   </main>;
 }
